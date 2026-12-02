@@ -186,13 +186,14 @@ async function api(req,res,url){
     res.writeHead(302,{location:'https://cal.com/moneylabs/30min','cache-control':'no-store'});
     return res.end();
   }
-  if(req.method==='POST'&&url.pathname==='/api/internal/email-relay'){
+  if(['GET','POST'].includes(req.method)&&url.pathname==='/api/internal/email-relay'){
     const supplied=String(req.headers.authorization||''),expected=`Bearer ${process.env.EMAIL_RELAY_SECRET||''}`;
     if(!process.env.EMAIL_RELAY_SECRET||!secureEqual(supplied,expected))return json(res,401,{error:'Unauthorized'});
     if(!process.env.RESEND_API_KEY||!process.env.EMAIL_FROM)return json(res,503,{error:'Email provider is not configured'});
-    const input=await body(req),to=String(input.to||'').trim().toLowerCase(),subject=String(input.subject||'').trim().slice(0,200),html=String(input.html||'').slice(0,100000);
+    if(req.method==='GET')return json(res,200,{ok:true,from:process.env.EMAIL_FROM});
+    const input=await body(req),to=String(input.to||'').trim().toLowerCase(),subject=String(input.subject||'').trim().slice(0,200),html=String(input.html||'').slice(0,100000),text=String(input.text||'').slice(0,50000),fromName=String(input.fromName||'').replace(/[^a-z0-9 .&'-]/gi,'').trim().slice(0,80),fromAddress=String(process.env.EMAIL_FROM).match(/<([^>]+)>/)?.[1]||String(process.env.EMAIL_FROM).trim(),from=fromName?`${fromName} <${fromAddress}>`:process.env.EMAIL_FROM;
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)||!subject||!html)return json(res,400,{error:'Valid recipient, subject, and HTML are required'});
-    const response=await fetch('https://api.resend.com/emails',{method:'POST',headers:{authorization:`Bearer ${process.env.RESEND_API_KEY}`,'content-type':'application/json'},body:JSON.stringify({from:process.env.EMAIL_FROM,to:[to],subject,html})}),data=await response.json();
+    const response=await fetch('https://api.resend.com/emails',{method:'POST',headers:{authorization:`Bearer ${process.env.RESEND_API_KEY}`,'content-type':'application/json'},body:JSON.stringify({from,to:[to],subject,html,...(text?{text}:{})})}),data=await response.json();
     if(!response.ok)return json(res,response.status,{error:data.message||'Email delivery failed'});
     return json(res,200,{ok:true,id:data.id});
   }

@@ -187,8 +187,8 @@ async function api(req,res,url){
     return res.end();
   }
   if(['GET','POST'].includes(req.method)&&url.pathname==='/api/internal/email-relay'){
-    const supplied=String(req.headers.authorization||''),expected=`Bearer ${process.env.EMAIL_RELAY_SECRET||''}`;
-    if(!process.env.EMAIL_RELAY_SECRET||!secureEqual(supplied,expected))return json(res,401,{error:'Unauthorized'});
+    const supplied=String(req.headers.authorization||''),relaySecrets=[process.env.EMAIL_RELAY_SECRET,process.env.MONEYLABS_EMAIL_RELAY_SECRET].filter(Boolean),authorized=relaySecrets.some(secret=>secureEqual(supplied,`Bearer ${secret}`));
+    if(!authorized)return json(res,401,{error:'Unauthorized'});
     if(!process.env.RESEND_API_KEY||!process.env.EMAIL_FROM)return json(res,503,{error:'Email provider is not configured'});
     if(req.method==='GET')return json(res,200,{ok:true,from:process.env.EMAIL_FROM});
     const input=await body(req),to=String(input.to||'').trim().toLowerCase(),subject=String(input.subject||'').trim().slice(0,200),html=String(input.html||'').slice(0,100000),text=String(input.text||'').slice(0,50000),fromName=String(input.fromName||'').replace(/[^a-z0-9 .&'-]/gi,'').trim().slice(0,80),fromAddress=String(process.env.EMAIL_FROM).match(/<([^>]+)>/)?.[1]||String(process.env.EMAIL_FROM).trim(),from=fromName?`${fromName} <${fromAddress}>`:process.env.EMAIL_FROM;

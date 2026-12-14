@@ -287,7 +287,6 @@ async function api(req,res,url){
       const input=await body(req),email=String(input.email||'').trim().toLowerCase(),password=String(input.password||'');if(!/^\S+@\S+\.\S+$/.test(email)||password.length<8)return json(res,400,{error:'Valid email and an 8-character password are required'});
       const result=await upsertLead({email,first_name:'Support',last_name:'Admin',source:'member_admin'}),member=await one(`INSERT INTO member_accounts(lead_id,email,password_hash,is_admin) VALUES($1,$2,$3,TRUE) ON CONFLICT(email) DO UPDATE SET password_hash=EXCLUDED.password_hash,is_admin=TRUE,updated_at=NOW() RETURNING id,email,is_admin`,[result.lead.id,email,passwordHash(password)]);return json(res,200,{ok:true,member});
     }
-    if(req.method==='POST'&&url.pathname==='/api/admin/leads/unlock'){const input=await body(req);if(!secureEqual(String(input.pin||''),'0720'))return json(res,401,{error:'Incorrect lead access PIN'});setLeadAccessSession(req,res);return json(res,200,{ok:true})}
     if(req.method==='GET'&&url.pathname==='/api/admin/report')return json(res,200,await campaignReport(url))
     if(req.method==='GET'&&url.pathname==='/api/admin/decline-diagnostics'){
       const range=reportRange(url),args=[range.start,range.end];

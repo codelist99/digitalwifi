@@ -44,7 +44,7 @@ const root = process.cwd(),
   now = () => new Date().toISOString();
 const commasBase = "https://www.fanbasis.com/public-api",
   commasCreator = "impact-edge-llc",
-  commasFrontProduct = "74wAO";
+  commasFrontProduct = "84xY3";
 async function commasRequest(
   path,
   { method = "GET", body: payload, idempotencyKey } = {},

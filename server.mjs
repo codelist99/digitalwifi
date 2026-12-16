@@ -1022,6 +1022,11 @@ function syncOfferPricing(pathname, html) {
     "wificode@neoai.freshdesk.com",
     "support@impact-edge-marketing.com",
   );
+  if (/^\/oto[1-7](?:\/|\/index\.html)?$/.test(pathname)) {
+    const oneClick =
+      '<script>(function(){var busy=false;document.addEventListener("click",async function(event){var link=event.target.closest&&event.target.closest("a[href^=\\"/buy/\\"]");if(!link)return;event.preventDefault();if(busy)return;busy=true;var original=link.style.pointerEvents;link.style.pointerEvents="none";try{var product=new URL(link.href,location.href).pathname.split("/").pop();var response=await fetch("/api/purchase",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({product:product})});var result=await response.json();if(!response.ok)throw Error(result.error||"The upgrade could not be completed.");location.assign(result.next)}catch(error){busy=false;link.style.pointerEvents=original;alert(error.message)}})})();</script>';
+    html = html.replace(/<\/body>/i, oneClick + "</body>");
+  }
   if (/^\/thankyou(?:\/|\/index\.html)?$/.test(pathname)) {
     const bookingUrl = "/api/onboarding/schedule";
     html = html

@@ -1272,7 +1272,7 @@ async function api(req, res, url) {
       if (!process.env.NMI_PUBLIC_KEY || !process.env.NMI_PRIVATE_KEY)
         throw Error("Checkout is not configured");
       return json(res, 200, {
-        gateway: "nmi",
+        gateway: process.env.PAYMENT_GATEWAY || "nmi",
         publicKey: process.env.NMI_PUBLIC_KEY,
         environment: process.env.NMI_ENV || "production",
         product: {

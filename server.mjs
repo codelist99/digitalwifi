@@ -2097,11 +2097,15 @@ async function api(req, res, url) {
       req.method === "POST" &&
       url.pathname === "/api/admin/sync-financials"
     ) {
-      await Promise.all([
-        syncAuthorizeRefunds(),
-        syncNmiRefunds(),
-        syncZenChargebacks(),
-      ]);
+      const syncTasks = [syncAuthorizeRefunds(), syncZenChargebacks()];
+      if (process.env.PAYMENT_GATEWAY !== "commas") syncTasks.push(syncNmiRefunds());
+      else
+        nmiRefundSyncStatus = {
+          ok: true,
+          message: "Skipped because Commas is the active payment gateway",
+          checkedAt: now(),
+        };
+      await Promise.all(syncTasks);
       return json(res, 200, {
         ok: true,
         refundSyncStatus,

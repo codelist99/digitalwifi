@@ -1684,6 +1684,22 @@ async function api(req, res, url) {
   }
   if (req.method === "POST" && url.pathname === "/api/leads") {
     const input = await body(req);
+    if (input.source === "checkout_abandon") {
+      const email = String(input.email || "").trim(),
+        phoneDigits = String(input.phone || "").replace(/\D/g, ""),
+        hasName = Boolean(
+          String(input.first_name || "").trim() &&
+            String(input.last_name || "").trim(),
+        );
+      if (
+        !hasName ||
+        !/^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/.test(email) ||
+        phoneDigits.length < 10
+      )
+        return json(res, 400, {
+          error: "Complete contact details are required",
+        });
+    }
     input.ip =
       req.headers["x-forwarded-for"]?.split(",")[0] ||
       req.socket.remoteAddress ||
@@ -1702,6 +1718,8 @@ async function api(req, res, url) {
         "page_view",
         "checkout_click",
         "checkout_start",
+        "checkout_submit",
+        "checkout_payment_error",
         "step2_webinar_click",
         "video_unmute",
         "video_25",
@@ -1721,6 +1739,7 @@ async function api(req, res, url) {
         utm_campaign: input.utm_campaign,
         session_id: String(input.session_id || "").slice(0, 80),
         device: String(input.device || "").slice(0, 20),
+        error_message: String(input.error_message || "").slice(0, 300),
       },
     });
     return json(res, 201, { ok: true });

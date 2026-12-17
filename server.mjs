@@ -2739,6 +2739,41 @@ async function api(req, res, url) {
         query: q,
       });
     }
+    if (
+      req.method === "POST" &&
+      url.pathname === "/api/admin/cleanup-checkout-leads"
+    ) {
+      const input = await body(req),
+        candidates = await many(
+          `SELECT l.id FROM leads l
+           WHERE l.source='checkout_abandon'
+             AND LENGTH(REGEXP_REPLACE(COALESCE(l.phone,''),'\D','','g'))<10
+             AND NOT EXISTS(SELECT 1 FROM orders o WHERE o.lead_id=l.id)
+             AND EXISTS(
+               SELECT 1 FROM leads complete
+               WHERE complete.id<>l.id
+                 AND LOWER(complete.first_name)=LOWER(l.first_name)
+                 AND LOWER(complete.last_name)=LOWER(l.last_name)
+                 AND LENGTH(REGEXP_REPLACE(COALESCE(complete.phone,''),'\D','','g'))>=10
+                 AND LOWER(complete.email) LIKE LOWER(l.email)||'%'
+                 AND LENGTH(complete.email)>LENGTH(l.email)
+                 AND ABS(EXTRACT(EPOCH FROM complete.created_at-l.created_at))<=900
+             )`,
+        ),
+        ids = candidates.map((item) => Number(item.id)).filter(Boolean);
+      if (input.dry_run !== false)
+        return json(res, 200, { ok: true, dryRun: true, candidates: ids.length });
+      if (!ids.length)
+        return json(res, 200, { ok: true, deleted: 0 });
+      await run("DELETE FROM messages WHERE lead_id=ANY($1::bigint[])", [ids]);
+      await run("DELETE FROM events WHERE lead_id=ANY($1::bigint[])", [ids]);
+      await run("DELETE FROM payment_attempts WHERE lead_id=ANY($1::bigint[])", [ids]);
+      const deleted = await run(
+        "DELETE FROM leads WHERE id=ANY($1::bigint[]) AND NOT EXISTS(SELECT 1 FROM orders o WHERE o.lead_id=leads.id) RETURNING id",
+        [ids],
+      );
+      return json(res, 200, { ok: true, deleted: deleted.length });
+    }
     if (req.method === "GET" && url.pathname === "/api/admin/dashboard") {
       const counts = await one(
           `SELECT (SELECT COUNT(*) FROM leads) leads,(SELECT COUNT(DISTINCT lead_id) FROM orders WHERE status='paid' AND amount<=${MAX_REPORTED_ORDER_AMOUNT}) buyers,(SELECT COUNT(*) FROM orders WHERE amount<=${MAX_REPORTED_ORDER_AMOUNT}) attempts,(SELECT COUNT(*) FROM orders WHERE status='declined' AND amount<=${MAX_REPORTED_ORDER_AMOUNT}) declined,(SELECT COALESCE(SUM(amount),0) FROM orders WHERE status='paid' AND amount<=${MAX_REPORTED_ORDER_AMOUNT}) revenue,(SELECT COUNT(*) FROM events WHERE type='page_view') page_views`,
